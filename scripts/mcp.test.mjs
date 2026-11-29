@@ -95,6 +95,10 @@ test("auth rejects missing, expired, mismatched, forged and unauthorized tokens"
 test("public discovery advertises tools while tool calls still require OAuth", async () => {
   const discoverable = createMcpHandler(save, { ...env, MCP_PUBLIC_DISCOVERY: "true" }, mockFetch);
   const noAuth = { noAuth: true };
+  const stream = await discoverable(request("tools/list", {}, { ...noAuth, http: "GET" }));
+  assert.equal(stream.status, 405);
+  assert.equal(stream.headers.get("allow"), "POST");
+  assert.equal(stream.headers.has("www-authenticate"), false);
   const initialize = await discoverable(request("initialize", {
     protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" },
   }, noAuth));

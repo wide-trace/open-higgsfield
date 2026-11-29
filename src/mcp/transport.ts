@@ -43,6 +43,9 @@ export function createMcpHandler(
 
     const authorization = request.headers.get("Authorization");
     const publicDiscovery = env.MCP_PUBLIC_DISCOVERY === "true";
+    if (publicDiscovery && request.method !== "POST") {
+      return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
+    }
     const challenge = 'Bearer resource_metadata="' + resourceMetadataUrl(config) + '", scope="' + MCP_SCOPE + '"';
     const checkAuth = () => verifyAccessToken(authorization, config, fetchRemote);
     const reject = (auth: "invalid" | "forbidden") => {
