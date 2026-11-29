@@ -121,6 +121,7 @@ OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 
 For the remote MCP endpoint, OAuth configuration, credit-free tests and Vercel
 deployment, see the [MCP guide](MCP.md).
+For HTTP clients and external scripts, see the [REST API guide](API.md).
 
 | Command | What it does |
 | --- | --- |

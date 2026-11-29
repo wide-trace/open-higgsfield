@@ -1,6 +1,7 @@
 import { MODELS, getModel, parseSettings } from "../generation/catalog/index";
 import type { GenerationPlane, MediaRole, Surface } from "../generation/catalog/types";
 import { createPlatformClient, PlatformError } from "../generation/platform";
+import { GenerationDisabledError, HiggsfieldRequestError, ServiceConfigurationError } from "../generation/service-errors";
 import { toPlatform } from "../generation/to-platform";
 import { MCP_SCOPE } from "./auth";
 import { allowedUrl, BodyTooLarge, decodeBase64, DOWNLOAD_BYTES, identifyFile, readBytes, uploadTypes } from "./media";
@@ -60,22 +61,35 @@ function string(value: unknown, field: string, max: number) {
 }
 
 function platform(env: NodeJS.ProcessEnv, fetchRemote: typeof fetch) {
-  const baseUrl = new URL(env.HF_API_BASE_URL ?? "");
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(env.HF_API_BASE_URL ?? "");
+  } catch {
+    throw new ServiceConfigurationError("Higgsfield credentials are not configured");
+  }
   const apiKey = env.HF_API_KEY;
   if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash
-    || !apiKey || !/^[^\s:]+:[^\s]+$/.test(apiKey)) throw new Error("Higgsfield credentials are not configured");
+    || !apiKey || !/^[^\s:]+:[^\s]+$/.test(apiKey)) {
+    throw new ServiceConfigurationError("Higgsfield credentials are not configured");
+  }
   return createPlatformClient({
     apiKey, baseUrl: baseUrl.href, log: false,
-    fetch: (input, options) => fetchRemote(input, {
-      ...options, signal: AbortSignal.timeout(15_000), redirect: "error", cache: "no-store",
-    }),
+    fetch: async (input, options) => {
+      try {
+        return await fetchRemote(input, {
+          ...options, signal: AbortSignal.timeout(15_000), redirect: "error", cache: "no-store",
+        });
+      } catch {
+        throw new HiggsfieldRequestError(null);
+      }
+    },
   });
 }
 
 function generationPlane(surface: Surface, value: unknown, env: NodeJS.ProcessEnv): GenerationPlane {
   const args = shape(value, ["model", "prompt", "settings", "media", "confirm"]);
   if (args.confirm !== true) throw new Error("The user must authorize generation credits");
-  if (env.MCP_ENABLE_GENERATION !== "true") throw new Error("Higgsfield generation is disabled in this deployment");
+  if (env.MCP_ENABLE_GENERATION !== "true") throw new GenerationDisabledError("Higgsfield generation is disabled in this deployment");
   const model = getModel(string(args.model, "model", 100));
   if (model.surface !== surface) throw new Error("Model does not generate this media type");
   const prompt = string(args.prompt, "prompt", 12000);
@@ -157,7 +171,7 @@ export async function executeTool(name: string, args: unknown, save: SaveMedia, 
         throw new Error("Unknown tool");
     }
   } catch (error) {
-    if (error instanceof PlatformError) throw new Error("Higgsfield request failed (" + error.status + ")");
+    if (error instanceof PlatformError) throw new HiggsfieldRequestError(error.status);
     if (error instanceof BodyTooLarge) throw new Error("Attachment exceeds 20 MB");
     throw error;
   }

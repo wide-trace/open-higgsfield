@@ -6,7 +6,7 @@ registerHooks({
     try {
       return nextResolve(specifier, context);
     } catch (error) {
-      if (!specifier.startsWith(".") || !/\/src\/(?:generation|mcp)\//.test(context.parentURL ?? "")
+      if (!specifier.startsWith(".") || !/\/src\/(?:generation|mcp|rest)\//.test(context.parentURL ?? "")
         || !["ERR_MODULE_NOT_FOUND", "ERR_UNSUPPORTED_DIR_IMPORT"].includes(error.code)) throw error;
       const suffix = error.code === "ERR_UNSUPPORTED_DIR_IMPORT" ? "/index.ts" : ".ts";
       return nextResolve(specifier + suffix, context);

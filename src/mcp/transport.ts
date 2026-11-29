@@ -1,6 +1,7 @@
 import { MCP_SCOPE, readAuthConfig, resourceMetadataUrl, verifyAccessToken } from "./auth";
 import { BodyTooLarge, readBytes } from "./media";
 import { executeTool, tools } from "./tools";
+import { GenerationDisabledError, HiggsfieldRequestError, ServiceConfigurationError } from "../generation/service-errors";
 
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const CURRENT = "2026-07-28";
@@ -121,7 +122,9 @@ export function createMcpHandler(
           const output = await executeTool(name, params?.arguments ?? {}, save, env, fetchRemote);
           return result({ content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output });
         } catch (error) {
-          const message = error instanceof Error && error.constructor === Error ? error.message : "Tool execution failed";
+          const message = error instanceof Error && (error.constructor === Error
+            || error instanceof GenerationDisabledError || error instanceof HiggsfieldRequestError
+            || error instanceof ServiceConfigurationError) ? error.message : "Tool execution failed";
           return result({ isError: true, content: [{ type: "text", text: message }] });
         }
       }
