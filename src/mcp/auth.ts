@@ -1,4 +1,5 @@
 import { createPublicKey, verify } from "node:crypto";
+import type { JsonWebKeyInput } from "node:crypto";
 
 export const MCP_SCOPE = "higgsfield:use";
 
@@ -42,7 +43,7 @@ export function resourceMetadata(config: AuthConfig) {
   };
 }
 
-type Jwk = JsonWebKey & { kid?: string; alg?: string; use?: string };
+type Jwk = JsonWebKeyInput["key"] & { kid?: string; alg?: string; use?: string };
 let keyCache: { url: string; until: number; keys: Jwk[] } | undefined;
 let keyRequest: { url: string; promise: Promise<Jwk[]> } | undefined;
 
