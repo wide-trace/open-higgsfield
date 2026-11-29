@@ -1,5 +1,6 @@
 import { MODELS, getModel, parseSettings } from "../generation/catalog/index";
 import type { GenerationPlane, MediaRole, Surface } from "../generation/catalog/types";
+import { isPlatformKey } from "../generation/credentials";
 import { createPlatformClient, PlatformError } from "../generation/platform";
 import { GenerationDisabledError, HiggsfieldRequestError, ServiceConfigurationError } from "../generation/service-errors";
 import { toPlatform } from "../generation/to-platform";
@@ -69,7 +70,7 @@ function platform(env: NodeJS.ProcessEnv, fetchRemote: typeof fetch) {
   }
   const apiKey = env.HF_API_KEY;
   if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash
-    || !apiKey || !/^[^\s:]+:[^\s]+$/.test(apiKey)) {
+    || !isPlatformKey(apiKey)) {
     throw new ServiceConfigurationError("Higgsfield credentials are not configured");
   }
   return createPlatformClient({

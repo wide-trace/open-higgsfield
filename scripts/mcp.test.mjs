@@ -11,7 +11,7 @@ const env = {
   MCP_OAUTH_JWKS_URL: "https://id.example/jwks",
   MCP_OWNER_SUB: "owner",
   HF_API_BASE_URL: "https://generator.example",
-  HF_API_KEY: "fake:test-only",
+  HF_API_KEY: "hf_test-only",
   MCP_MEDIA_HOSTS: "storage.example",
   MCP_FILE_DOWNLOAD_HOSTS: "files.example",
   MCP_ENABLE_GENERATION: "true",
@@ -27,7 +27,7 @@ const mockFetch = async (input, options) => {
   }
   if (url === "https://files.example/media") return new Response(png, { headers: { "Content-Type": "image/png" } });
   if (url === "https://files.example/oversize") return new Response(png, { headers: { "Content-Length": "20000001" } });
-  assert.equal(options.headers.Authorization, "Key fake:test-only");
+  assert.equal(options.headers.Authorization, "Key hf_test-only");
   assert.equal(options.redirect, "error");
   if (url.endsWith("/requests/test-job/status")) {
     return Response.json({ request_id: "test-job", status: "completed", video: { url: "https://storage.example/output.mp4" } });
