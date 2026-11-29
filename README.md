@@ -9,7 +9,7 @@
 **Hosted version:** [openhiggsfield.ai](https://openhiggsfield.ai)
 
 Image and Video in one studio, in the browser — no Node.js, no setup. Add your
-platform key (`id:secret`) to start generating. The studio itself is free.
+complete platform API key to start generating. The studio itself is free.
 
 ---
 
@@ -108,7 +108,7 @@ pnpm install
 pnpm dev            # http://localhost:3000
 ```
 
-Open the studio, press **Add key**, and paste your platform key as `id:secret`.
+Open the studio, press **Add key**, and paste your complete platform API key as copied.
 
 ### Environment
 
@@ -118,6 +118,10 @@ OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 ```
 
 ### Commands
+
+For the remote MCP endpoint, OAuth configuration, credit-free tests and Vercel
+deployment, see the [MCP guide](MCP.md).
+For HTTP clients and external scripts, see the [REST API guide](API.md).
 
 | Command | What it does |
 | --- | --- |
