@@ -9,6 +9,7 @@ const VERSION_META = "io.modelcontextprotocol/protocolVersion";
 const serverInfo = { name: "open-higgsfield", version: "1.0.0" };
 const capabilities = { tools: {} };
 const discoveryMethods = new Set(["initialize", "server/discover", "tools/list", "notifications/initialized", "ping"]);
+const diagnosticMethods = new Set([...discoveryMethods, "tools/call"]);
 type ToolArguments = Parameters<typeof executeTool>;
 type RpcId = string | number | null;
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -28,7 +29,7 @@ export function createMcpHandler(
   env: NodeJS.ProcessEnv = process.env,
   fetchRemote: typeof fetch = fetch,
 ) {
-  return async (request: Request): Promise<Response> => {
+  async function handle(request: Request, observeMethod: (method: string) => void): Promise<Response> {
     let config: ReturnType<typeof readAuthConfig>;
     try {
       config = readAuthConfig(env);
@@ -78,6 +79,7 @@ export function createMcpHandler(
       || (Object.hasOwn(body, "id") && typeof body.id !== "string" && typeof body.id !== "number")) {
       return failure(null, -32600, "Invalid JSON-RPC message", 400);
     }
+    observeMethod(diagnosticMethods.has(body.method) ? body.method : "other");
     const id = body.id as RpcId | undefined;
     if (publicDiscovery && authorization === null && !discoveryMethods.has(body.method)
       && (body.method !== "tools/call" || id === undefined)) return reject("invalid");
@@ -151,5 +153,24 @@ export function createMcpHandler(
       default:
         return failure(id, -32601, "Method not found", modern ? 404 : 200);
     }
+  }
+
+  return async (request: Request): Promise<Response> => {
+    if (env.MCP_DIAGNOSTICS !== "true") return handle(request, () => {});
+    let rpcMethod = "unparsed";
+    const response = await handle(request, (method) => { rpcMethod = method; });
+    const origin = request.headers.get("Origin");
+    const protocol = request.headers.get("MCP-Protocol-Version");
+    console.info("[mcp-diagnostic]", JSON.stringify({
+      httpMethod: request.method,
+      rpcMethod,
+      status: response.status,
+      authorizationPresent: request.headers.has("Authorization"),
+      oauthChallenge: response.headers.has("WWW-Authenticate"),
+      origin: origin === null ? "absent" : origin === "https://chatgpt.com" ? "chatgpt"
+        : origin === new URL(request.url).origin ? "same-origin" : "other",
+      protocol: protocol === null ? "absent" : protocol === CURRENT || PROTOCOLS.includes(protocol) ? protocol : "other",
+    }));
+    return response;
   };
 }
