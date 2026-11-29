@@ -39,6 +39,7 @@ export type PlatformClientOptions = {
   apiKey: string;
   baseUrl: string;
   fetch?: typeof fetch;
+  log?: boolean;
 };
 
 export function isModelId(model: string): boolean {
@@ -52,7 +53,7 @@ export function createPlatformClient(options: PlatformClientOptions) {
 
   async function send(method: "GET" | "POST", path: string, body?: Record<string, unknown>) {
     const url = `${baseUrl}${path}`;
-    console.info("[platform] request", { method, url, body: body ?? null });
+    if (options.log !== false) console.info("[platform] request", { method, url, body: body ?? null });
     const response = await fetchImpl(url, {
       method,
       headers: {
@@ -63,7 +64,7 @@ export function createPlatformClient(options: PlatformClientOptions) {
     });
 
     const payload = await readJson(response);
-    console.info("[platform] response", { method, url, status: response.status, body: payload });
+    if (options.log !== false) console.info("[platform] response", { method, url, status: response.status, body: payload });
     if (!response.ok) throw new PlatformError(response.status, payload);
     return payload;
   }

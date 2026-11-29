@@ -6,6 +6,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start",
+    "test": "node --import ./scripts/mcp-register-imports.mjs --test ./scripts/mcp.test.mjs",
     "brand": "node scripts/build-brand-assets.mjs"
   },
   "dependencies": {

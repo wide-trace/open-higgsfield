@@ -119,6 +119,9 @@ OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 
 ### Commands
 
+For the remote MCP endpoint, OAuth configuration, credit-free tests and Vercel
+deployment, see the [MCP guide](MCP.md).
+
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | Dev server on port 3000 |
