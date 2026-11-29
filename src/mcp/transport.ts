@@ -56,7 +56,7 @@ export function createMcpHandler(
           ? challenge + ', error="' + reason + '"' : challenge },
       });
     };
-    if (!publicDiscovery || authorization !== null || request.method !== "POST") {
+    if (!publicDiscovery) {
       const auth = await checkAuth();
       if (auth !== "authorized") return reject(auth);
     }
@@ -84,8 +84,12 @@ export function createMcpHandler(
     }
     observeMethod(diagnosticMethods.has(body.method) ? body.method : "other");
     const id = body.id as RpcId | undefined;
-    if (publicDiscovery && authorization === null && !discoveryMethods.has(body.method)
-      && (body.method !== "tools/call" || id === undefined)) return reject("invalid");
+    if (publicDiscovery && !discoveryMethods.has(body.method)) {
+      const auth = await checkAuth();
+      if (auth !== "authorized" && (authorization !== null || body.method !== "tools/call" || id === undefined)) {
+        return reject(auth);
+      }
+    }
     const params = body.params;
     if (params !== undefined && !record(params)) return failure(id ?? null, -32602, "Invalid params");
     const meta = record(params?._meta) ? params._meta : {};

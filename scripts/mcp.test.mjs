@@ -105,6 +105,13 @@ test("public discovery advertises tools while tool calls still require OAuth", a
   assert.equal(initialize.status, 200);
   const list = await discoverable(request("tools/list", {}, noAuth));
   assert.equal(list.status, 200);
+  const partialToken = { token: token({ scope: "openid" }) };
+  const partialDiscovery = await discoverable(request("tools/list", {}, partialToken));
+  assert.equal(partialDiscovery.status, 200);
+  assert.equal((await partialDiscovery.json()).result.tools.length, 6);
+  const partialCall = await discoverable(request("tools/call", { name: "list_models" }, partialToken));
+  assert.equal(partialCall.status, 403);
+  assert.match(partialCall.headers.get("www-authenticate"), /insufficient_scope/);
   const models = (await list.json()).result.tools.find((tool) => tool.name === "list_models");
   assert.deepEqual(models._meta.securitySchemes, [{ type: "oauth2", scopes: ["higgsfield:use"] }]);
   for (const name of ["list_models", "generate_image"]) {
