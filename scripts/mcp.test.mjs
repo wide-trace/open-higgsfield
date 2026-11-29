@@ -92,6 +92,30 @@ test("auth rejects missing, expired, mismatched, forged and unauthorized tokens"
   assert.equal((await handler(request("tools/list", {}, { headers: { Origin: "https://other.example" } }))).status, 403);
 });
 
+test("public discovery advertises tools while tool calls still require OAuth", async () => {
+  const discoverable = createMcpHandler(save, { ...env, MCP_PUBLIC_DISCOVERY: "true" }, mockFetch);
+  const noAuth = { noAuth: true };
+  const initialize = await discoverable(request("initialize", {
+    protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" },
+  }, noAuth));
+  assert.equal(initialize.status, 200);
+  const list = await discoverable(request("tools/list", {}, noAuth));
+  assert.equal(list.status, 200);
+  const models = (await list.json()).result.tools.find((tool) => tool.name === "list_models");
+  assert.deepEqual(models._meta.securitySchemes, [{ type: "oauth2", scopes: ["higgsfield:use"] }]);
+  for (const name of ["list_models", "generate_image"]) {
+    const call = await discoverable(request("tools/call", { name, arguments: {} }, noAuth));
+    const { result } = await call.json();
+    assert.equal(result.isError, true);
+    assert.match(result._meta["mcp/www_authenticate"][0], /resource_metadata=.*error_description=/);
+    assert.equal(result.structuredContent, undefined);
+  }
+  const invalid = await discoverable(request("tools/call", { name: "list_models" }, { token: "Bearer invalid.token" }));
+  assert.equal(invalid.status, 401);
+  const allowed = await discoverable(request("tools/call", { name: "list_models", arguments: {} }));
+  assert.equal((await allowed.json()).result.structuredContent.models.length, 38);
+});
+
 test("Streamable HTTP handles initialization, notifications, tools and unsupported requests", async () => {
   const initialize = await handler(request("initialize", {
     protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" },

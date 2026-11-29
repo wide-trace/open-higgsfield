@@ -8,6 +8,7 @@ const CURRENT = "2026-07-28";
 const VERSION_META = "io.modelcontextprotocol/protocolVersion";
 const serverInfo = { name: "open-higgsfield", version: "1.0.0" };
 const capabilities = { tools: {} };
+const discoveryMethods = new Set(["initialize", "server/discover", "tools/list", "notifications/initialized", "ping"]);
 type ToolArguments = Parameters<typeof executeTool>;
 type RpcId = string | number | null;
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -39,15 +40,21 @@ export function createMcpHandler(
       return new Response(null, { status: 403, headers });
     }
 
-    const auth = await verifyAccessToken(request.headers.get("Authorization"), config, fetchRemote);
-    if (auth !== "authorized") {
+    const authorization = request.headers.get("Authorization");
+    const publicDiscovery = env.MCP_PUBLIC_DISCOVERY === "true";
+    const challenge = 'Bearer resource_metadata="' + resourceMetadataUrl(config) + '", scope="' + MCP_SCOPE + '"';
+    const checkAuth = () => verifyAccessToken(authorization, config, fetchRemote);
+    const reject = (auth: "invalid" | "forbidden") => {
       const reason = auth === "invalid" ? "invalid_token" : "insufficient_scope";
-      const challenge = 'Bearer resource_metadata="' + resourceMetadataUrl(config) + '", scope="' + MCP_SCOPE + '"';
       return new Response(null, {
         status: auth === "invalid" ? 401 : 403,
-        headers: { ...headers, "WWW-Authenticate": request.headers.has("Authorization")
+        headers: { ...headers, "WWW-Authenticate": authorization
           ? challenge + ', error="' + reason + '"' : challenge },
       });
+    };
+    if (!publicDiscovery || authorization !== null || request.method !== "POST") {
+      const auth = await checkAuth();
+      if (auth !== "authorized") return reject(auth);
     }
     if (request.method !== "POST") {
       return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
@@ -72,6 +79,8 @@ export function createMcpHandler(
       return failure(null, -32600, "Invalid JSON-RPC message", 400);
     }
     const id = body.id as RpcId | undefined;
+    if (publicDiscovery && authorization === null && !discoveryMethods.has(body.method)
+      && (body.method !== "tools/call" || id === undefined)) return reject("invalid");
     const params = body.params;
     if (params !== undefined && !record(params)) return failure(id ?? null, -32602, "Invalid params");
     const meta = record(params?._meta) ? params._meta : {};
@@ -91,9 +100,15 @@ export function createMcpHandler(
         return failure(id, -32020, "MCP header mismatch", 400);
       }
     }
-    const result = (value: Record<string, unknown>) => json({
+    const result = (value: Record<string, unknown>, metadata: Record<string, unknown> = {}) => json({
       jsonrpc: "2.0", id,
-      result: modern ? { ...value, resultType: "complete", _meta: { "io.modelcontextprotocol/serverInfo": serverInfo } } : value,
+      result: {
+        ...value,
+        ...(modern && { resultType: "complete" }),
+        ...((modern || Object.keys(metadata).length > 0) && {
+          _meta: { ...(modern && { "io.modelcontextprotocol/serverInfo": serverInfo }), ...metadata },
+        }),
+      },
     });
     switch (body.method) {
       case "server/discover":
@@ -117,6 +132,11 @@ export function createMcpHandler(
         const name = params?.name;
         if (typeof name !== "string" || !tools.some((tool) => tool.name === name)) {
           return failure(id, -32602, "Unknown tool");
+        }
+        if (publicDiscovery && authorization === null) {
+          return result({ isError: true, content: [{ type: "text", text: "Sign in to use OpenHiggsfield." }] }, {
+            "mcp/www_authenticate": [challenge + ', error="invalid_token", error_description="Sign in to use OpenHiggsfield"'],
+          });
         }
         try {
           const output = await executeTool(name, params?.arguments ?? {}, save, env, fetchRemote);
