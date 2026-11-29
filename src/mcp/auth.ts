@@ -75,6 +75,7 @@ export async function verifyAccessToken(
   authorization: string | null,
   config: AuthConfig,
   fetchKeys: typeof fetch = fetch,
+  observeAuthorization?: (ownerMatches: boolean, scopeMatches: boolean) => void,
 ): Promise<"authorized" | "invalid" | "forbidden"> {
   const token = authorization?.match(/^Bearer ([A-Za-z0-9_.-]+)$/i)?.[1];
   if (!token || token.length > 8192) return "invalid";
@@ -103,9 +104,10 @@ export async function verifyAccessToken(
     if (!verify("RSA-SHA256", Buffer.from(`${headerPart}.${claimsPart}`), key, Buffer.from(signature, "base64url"))) {
       return "invalid";
     }
-    return claims.sub === config.ownerSubject
-      && typeof claims.scope === "string" && claims.scope.split(/\s+/).includes(MCP_SCOPE)
-      ? "authorized" : "forbidden";
+    const ownerMatches = claims.sub === config.ownerSubject;
+    const scopeMatches = typeof claims.scope === "string" && claims.scope.split(/\s+/).includes(MCP_SCOPE);
+    if (!ownerMatches || !scopeMatches) observeAuthorization?.(ownerMatches, scopeMatches);
+    return ownerMatches && scopeMatches ? "authorized" : "forbidden";
   } catch {
     return "invalid";
   }

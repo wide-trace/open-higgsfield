@@ -47,7 +47,10 @@ export function createMcpHandler(
       return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
     }
     const challenge = 'Bearer resource_metadata="' + resourceMetadataUrl(config) + '", scope="' + MCP_SCOPE + '"';
-    const checkAuth = () => verifyAccessToken(authorization, config, fetchRemote);
+    const checkAuth = () => verifyAccessToken(authorization, config, fetchRemote,
+      env.MCP_DIAGNOSTICS === "true" ? (ownerMatches, scopeMatches) => {
+        console.info("[mcp-authorization]", JSON.stringify({ ownerMatches, scopeMatches }));
+      } : undefined);
     const reject = (auth: "invalid" | "forbidden") => {
       const reason = auth === "invalid" ? "invalid_token" : "insufficient_scope";
       return new Response(null, {
