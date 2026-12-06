@@ -67,9 +67,9 @@ async function readStoredCredentials() {
 async function readCredentials() {
   const stored = await readStoredCredentials();
   if (!stored) throw new MissingCredentialsError();
-  const baseUrl = process.env.HF_API_BASE_URL;
-  if (!baseUrl) throw new Error("Missing HF_API_BASE_URL");
-  return { ...stored, baseUrl };
+  // Use the official API origin by default; deployments may override it server-side.
+    const baseUrl = (process.env.HF_API_BASE_URL || "https://api.higgsfield.ai").replace(/\/+$/, "");
+    return { ...stored, baseUrl };
 }
 
 function parseRequestIds(data: unknown): string[] {
