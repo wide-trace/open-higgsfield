@@ -2,6 +2,7 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { PLATFORM_KEY_COOKIE, decodeCredentials } from "@/generation/credentials";
 import {
   DEVICE_COOKIE,
   DEVICE_COOKIE_OPTIONS,
@@ -9,14 +10,29 @@ import {
   resolveDeviceId,
 } from "@/generation/device";
 
-// Anyone who can hit this route can upload. Gate it when auth exists.
+const MAX_UPLOAD_SIZE = 64 * 1024 * 1024;
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const incoming = (await request.json()) as HandleUploadBody;
-  const device =
-    incoming.type === "blob.generate-client-token" ? await readDeviceId() : null;
+  let incoming: HandleUploadBody;
+  try {
+    incoming = (await request.json()) as HandleUploadBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid upload request." }, { status: 400 });
+  }
+
+  const isTokenRequest = incoming.type === "blob.generate-client-token";
+  if (isTokenRequest) {
+    const jar = await cookies();
+    if (!decodeCredentials(jar.get(PLATFORM_KEY_COOKIE)?.value)) {
+      return NextResponse.json(
+        { error: "Add your platform API key before uploading media." },
+        { status: 401 },
+      );
+    }
+  }
+
+  const device = isTokenRequest ? await readDeviceId() : null;
   const body = device ? withDevicePath(incoming, device.deviceId) : incoming;
-  console.info("[blob] upload", summarizeBlobEvent(body));
 
   try {
     const token = process.env.OPEN_HIGGSFIELD_READ_WRITE_TOKEN;
@@ -25,21 +41,14 @@ export async function POST(request: Request): Promise<NextResponse> {
       body,
       request,
       token,
-      onBeforeGenerateToken: async (pathname) => {
-        console.info("[blob] token", { pathname });
-        return {
-          allowedContentTypes: [
-            "image/jpeg",
-            "image/png",
-            "image/webp",
-            "image/gif",
-            "video/mp4",
-            "audio/wav",
-            "audio/x-wav",
-          ],
-          addRandomSuffix: true,
-        };
-      },
+      onBeforeGenerateToken: async () => ({
+        allowedContentTypes: [
+          "image/jpeg", "image/png", "image/webp", "image/gif",
+          "video/mp4", "audio/wav", "audio/x-wav",
+        ],
+        maximumSizeInBytes: MAX_UPLOAD_SIZE,
+        addRandomSuffix: true,
+      }),
     });
     return withDeviceCookie(
       json.type === "blob.generate-client-token" && body.type === "blob.generate-client-token"
@@ -73,11 +82,4 @@ function withDevicePath(body: HandleUploadBody, deviceId: string): HandleUploadB
     ...body,
     payload: { ...body.payload, pathname: blobPathname(deviceId, body.payload.pathname) },
   };
-}
-
-function summarizeBlobEvent(body: HandleUploadBody) {
-  if (body.type === "blob.generate-client-token") {
-    return { type: body.type, pathname: body.payload.pathname };
-  }
-  return { type: body.type, url: body.payload.blob.url };
 }
