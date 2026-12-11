@@ -46,6 +46,9 @@ export const SAMPLES: Record<Surface, string[]> = {
     "Desert observatory at blue hour, long exposure, star trails over a white dome",
   ],
   video: [
+    "Comedic close-up of a tiny raccoon in a chef apron attempting to cook pancakes. The pancake flips onto the ceiling, the raccoon slowly looks at the camera, then the ceiling rain of batter begins",
+    "A pompous office cardboard box stands in a corner, gives a dramatic motivational speech, and the box collapses the moment it declares itself unbreakable. Fast cuts, absurd sound effects",
+    "A serious dog delivers a package to the wrong house, the homeowner and dog argue with subtitle cards, then both realize the delivery robot is eating the parcel",
     "Slow aerial dolly over fog-covered pine forest at dawn, volumetric light through the canopy",
     "Macro shot of ink blooming in water, backlit, ultra slow motion, black backdrop",
     "Handheld tracking shot through a neon market at night, rain on lenses, shallow focus",

@@ -34,6 +34,8 @@ import { Viewer } from "./viewer";
 
 /* Long enough to read the bar and reach it; the drain line states the window. */
 const UNDO_MS = 6000;
+const FUNNY_VIDEO_PROMPT =
+  "Comedic close-up of a tiny raccoon in a chef apron attempting to cook pancakes. The pancake flips onto the ceiling, the raccoon slowly looks at the camera, then the ceiling rains batter";
 
 export interface ActiveRun {
   /** Identifies the skeleton this run occupies, so a batch clears one tile at
@@ -234,6 +236,11 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
       stopWatching();
       for (const timer of freshTimers.current) clearTimeout(timer);
     };
+  }, []);
+
+  useEffect(() => {
+    const prompt = useVideoPrompt.getState();
+    if (!prompt.text.trim()) prompt.setText(FUNNY_VIDEO_PROMPT);
   }, []);
 
   /* Each arrival blooms on its own clock: a batch lands over several seconds,
