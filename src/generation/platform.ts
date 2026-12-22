@@ -27,6 +27,8 @@ export type GenerationStatus = {
   images?: Array<{ url: string }>;
   video?: { url: string };
   error?: unknown;
+  /** What the provider charged, in US dollars, when it says so. */
+  cost?: number;
 };
 
 /** One request's answer inside a batched status poll. A request that errors

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { getModel } from "../catalog";
+import { MODELS } from "../catalog";
 import type { Surface } from "../catalog/types";
 import { browserStorage } from "./browser-storage";
 
@@ -25,7 +25,8 @@ export const useActive = create<ActiveState>()(
       model: "seedance-2.5",
       batch: 1,
       setModel: (id) => {
-        const model = getModel(id);
+        const model = MODELS.find((entry) => entry.id === id);
+        if (!model) return;
         set((state) =>
           state.model === model.id && state.surface === model.surface
             ? state
@@ -42,14 +43,6 @@ export const useActive = create<ActiveState>()(
       name: "openhiggsfield.active.v2",
       storage: browserStorage(),
       partialize: (state) => ({ surface: state.surface, model: state.model, batch: state.batch }),
-      onRehydrateStorage: () => (state) => {
-        if (!state) return;
-        try {
-          getModel(state.model);
-        } catch {
-          state.setModel("seedance-2.5");
-        }
-      },
     },
   ),
 );

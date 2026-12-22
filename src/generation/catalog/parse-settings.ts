@@ -9,7 +9,11 @@ export function parseSettings(
     const value = raw[key];
     if (field.type === "enum") {
       const picked = typeof value === "string" ? value : field.default;
-      if (!field.values.includes(picked)) throw new Error(`Invalid ${key}`);
+      if (!field.values.includes(picked)) {
+        if (!model.live) throw new Error(`Invalid ${key}`);
+        out[key] = field.default;
+        continue;
+      }
       out[key] = picked;
       continue;
     }

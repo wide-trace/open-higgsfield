@@ -77,6 +77,8 @@ const SETTING_LABELS: Record<string, string> = {
   aspectRatio: "Aspect ratio",
   resolution: "Resolution",
   outputFormat: "Format",
+  quality: "Quality",
+  background: "Background",
   duration: "Duration",
   generateAudio: "Generate audio",
   batchSize: "Batch size",
@@ -114,6 +116,7 @@ export function settingValueLabel(key: string, value: unknown): string {
   if (typeof value === "number") return key === "duration" ? `${value}s` : String(value);
   const text = String(value);
   if (text === "auto") return "Auto";
+  if (key === "duration") return text === "-1" ? "Auto" : `${text}s`;
   if (/^\d+k$/.test(text)) return text.toUpperCase();
   if (key === "outputFormat") return text.toUpperCase();
   return text;
@@ -235,6 +238,10 @@ export function describeModel(model: ModelEntry): string {
   }
   const duration = model.settings.duration;
   if (duration?.type === "range") limits.push(`${duration.min}–${duration.max}s`);
+  if (duration?.type === "enum") {
+    const seconds = duration.values.map(Number).filter((n) => n > 0);
+    if (seconds.length) limits.push(`${Math.min(...seconds)}–${Math.max(...seconds)}s`);
+  }
 
   return limits.length ? `${source} · ${limits.join(", ")}` : source;
 }
@@ -287,8 +294,8 @@ export function metaOf(model: ModelEntry, values: Record<string, unknown>): stri
 }
 
 export function durationBadge(values: Record<string, unknown>): string | undefined {
-  if (typeof values.duration !== "number") return undefined;
-  return formatClock(values.duration);
+  const seconds = Number(values.duration);
+  return seconds > 0 ? formatClock(seconds) : undefined;
 }
 
 export function formatClock(totalSeconds: number): string {

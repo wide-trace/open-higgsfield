@@ -2,43 +2,79 @@
 
 import { cookies } from "next/headers";
 
+import { loadCatalog } from "@/server/catalog";
+import { buildRequest, checkKey, requestStatus, submitImage, submitVideo } from "@/server/openrouter";
+
 import { getModel, parseSettings } from "./catalog";
 import type { GenerationPlane } from "./catalog/types";
 import {
   MissingCredentialsError,
+  OPENROUTER_KEY_COOKIE,
   PLATFORM_KEY_COOKIE,
   PLATFORM_KEY_COOKIE_OPTIONS,
   decodeCredentials,
   encodeCredentials,
   parseCredentialInput,
+  parseOpenRouterKey,
 } from "./credentials";
 import { createPlatformClient } from "./platform";
-import type { StatusResult } from "./platform";
+import type { QueuedGeneration, StatusResult } from "./platform";
+import { getProvider } from "./provider";
 import { toPlatform } from "./to-platform";
 
-export async function savePlatformCredentials(data: unknown) {
-  const { apiKey } = parseCredentialInput(data);
-  const jar = await cookies();
-  jar.set(PLATFORM_KEY_COOKIE, encodeCredentials(apiKey), PLATFORM_KEY_COOKIE_OPTIONS);
+/* Failures come back as values: a production build hides the message of an
+   error thrown by a server action, and "needs an attached image" has to reach
+   the visitor. */
+export async function savePlatformCredentials(data: unknown): Promise<{ error?: string }> {
+  try {
+    const openrouter = getProvider() === "openrouter";
+    let value: string;
+    if (openrouter) {
+      value = parseOpenRouterKey(data);
+      await checkKey(value);
+    } else {
+      value = encodeCredentials(parseCredentialInput(data).apiKey);
+    }
+    (await cookies()).set(keyCookie(), value, PLATFORM_KEY_COOKIE_OPTIONS);
+    return {};
+  } catch (caught) {
+    return { error: caught instanceof Error ? caught.message : "Could not save the key" };
+  }
 }
 
 export async function clearPlatformCredentials() {
   const jar = await cookies();
-  jar.set(PLATFORM_KEY_COOKIE, "", { ...PLATFORM_KEY_COOKIE_OPTIONS, maxAge: 0 });
+  jar.set(keyCookie(), "", { ...PLATFORM_KEY_COOKIE_OPTIONS, maxAge: 0 });
 }
 
 export async function hasPlatformCredentials() {
+  if (getProvider() === "openrouter") return Boolean((await cookies()).get(OPENROUTER_KEY_COOKIE)?.value);
   return (await readStoredCredentials()) !== null;
 }
 
-export async function submitGeneration(plane: GenerationPlane) {
-  const model = getModel(plane.model);
-  const parsed: GenerationPlane = {
-    ...plane,
-    settings: parseSettings(model, plane.settings),
-  };
-  const { path, body } = toPlatform(parsed);
-  return createPlatformClient(await readCredentials()).submit(path, body);
+export async function submitGeneration(
+  plane: GenerationPlane,
+): Promise<QueuedGeneration | { error: string }> {
+  try {
+    if (getProvider() === "openrouter") return await submitOpenRouter(plane);
+    const model = getModel(plane.model);
+    const parsed: GenerationPlane = {
+      ...plane,
+      settings: parseSettings(model, plane.settings),
+    };
+    const { path, body } = toPlatform(parsed);
+    return await createPlatformClient(await readCredentials()).submit(path, body);
+  } catch (caught) {
+    return { error: caught instanceof Error ? caught.message : String(caught) };
+  }
+}
+
+async function submitOpenRouter(plane: GenerationPlane): Promise<QueuedGeneration> {
+  const apiKey = await readOpenRouterKey();
+  const model = (await loadCatalog()).find((entry) => entry.id === plane.model);
+  if (!model) throw new Error(`Unknown model: ${plane.model}`);
+  const body = await buildRequest(model, { ...plane, settings: parseSettings(model, plane.settings) });
+  return model.surface === "image" ? submitImage(apiKey, body) : submitVideo(apiKey, body);
 }
 
 /** Every request in flight, answered in one round trip. Next dispatches server
@@ -47,16 +83,33 @@ export async function submitGeneration(plane: GenerationPlane) {
     genuinely parallel. */
 export async function getGenerationStatuses(data: unknown): Promise<StatusResult[]> {
   const requestIds = parseRequestIds(data);
-  const client = createPlatformClient(await readCredentials());
+  let status: (requestId: string) => ReturnType<typeof requestStatus>;
+  if (getProvider() === "openrouter") {
+    const apiKey = await readOpenRouterKey();
+    status = (requestId) => requestStatus(apiKey, requestId);
+  } else {
+    const client = createPlatformClient(await readCredentials());
+    status = (requestId) => client.status(requestId);
+  }
   return Promise.all(
     requestIds.map(async (requestId): Promise<StatusResult> => {
       try {
-        return { requestId, status: await client.status(requestId) };
+        return { requestId, status: await status(requestId) };
       } catch (caught) {
         return { requestId, error: caught instanceof Error ? caught.message : String(caught) };
       }
     }),
   );
+}
+
+function keyCookie() {
+  return getProvider() === "openrouter" ? OPENROUTER_KEY_COOKIE : PLATFORM_KEY_COOKIE;
+}
+
+async function readOpenRouterKey() {
+  const apiKey = (await cookies()).get(OPENROUTER_KEY_COOKIE)?.value;
+  if (!apiKey) throw new MissingCredentialsError();
+  return apiKey;
 }
 
 async function readStoredCredentials() {
