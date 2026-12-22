@@ -1,4 +1,6 @@
 export const PLATFORM_KEY_COOKIE = "api_key";
+/** Separate, so switching providers never sends one provider the other's key. */
+export const OPENROUTER_KEY_COOKIE = "openrouter_key";
 
 export const PLATFORM_KEY_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -40,6 +42,15 @@ export function parseCredentialInput(data: unknown): { apiKey: string } {
   const apiKey = record.apiKey ?? record.api_key;
   if (typeof apiKey !== "string" || !apiKey.trim()) throw new Error("Enter an API key");
   return { apiKey: requireIdAndSecret(apiKey.trim()) };
+}
+
+export function parseOpenRouterKey(data: unknown): string {
+  const value = (data as { apiKey?: unknown; api_key?: unknown } | null)?.api_key;
+  const apiKey = typeof value === "string" ? value.trim() : "";
+  if (!/^sk-or-[A-Za-z0-9_-]{10,}$/.test(apiKey)) {
+    throw new Error("Enter an OpenRouter key (it starts with sk-or-)");
+  }
+  return apiKey;
 }
 
 export function toAuthorizationHeader(apiKey: string): string {

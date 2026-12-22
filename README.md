@@ -117,6 +117,19 @@ HF_API_BASE_URL=                      # generation API origin, server only
 OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
 ```
 
+### OpenRouter (optional, self-hosted)
+
+Set `GENERATION_PROVIDER=openrouter` to run the studio on an
+[OpenRouter](https://openrouter.ai/keys) key instead of a platform key. Nothing
+changes when it is unset.
+
+- The catalog is read live from OpenRouter's image and video model lists.
+- Results and uploads are written to `./data/` and served by the app, so no
+  Vercel Blob store is needed. That needs a persistent disk: it is not meant
+  for serverless hosting.
+- `/media/...` has no authentication. Keep the server on your own machine
+  (`next dev -H 127.0.0.1`) or put it behind a login.
+
 ### Commands
 
 | Command | What it does |

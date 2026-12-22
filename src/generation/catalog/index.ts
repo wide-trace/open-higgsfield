@@ -36,7 +36,7 @@ import { wan3 } from "./wan-3";
 import { wan3Prime } from "./wan-3-prime";
 import { zImageTurbo } from "./z-image-turbo";
 
-export const MODELS: readonly ModelEntry[] = [
+export const MODELS: ModelEntry[] = [
   soul2,
   soulCinema,
   seedance25,
@@ -76,6 +76,11 @@ export const MODELS: readonly ModelEntry[] = [
   pixverse6,
   dop,
 ];
+
+/** Replaces the built-in catalog, for a provider that publishes its own list. */
+export function setCatalog(models: readonly ModelEntry[]): void {
+  MODELS.splice(0, MODELS.length, ...models);
+}
 
 export function getModel(id: string): ModelEntry {
   const model = MODELS.find((entry) => entry.id === id);

@@ -2,6 +2,11 @@ import type { CSSProperties } from "react";
 
 /** Brand file in /public/model-icons, or nothing if the pack has no match. */
 export function modelIconFile(id: string): string | undefined {
+  /* OpenRouter ids are "vendor/model": the icon is named after the model. */
+  if (id.includes("/")) {
+    const name = id.slice(id.indexOf("/") + 1);
+    return name.startsWith("happyhorse") ? "happy-horse" : modelIconFile(name);
+  }
   if (id.startsWith("kling")) return "kling";
   if (id.startsWith("wan")) return "wan";
   if (id.startsWith("flux")) return "flux";

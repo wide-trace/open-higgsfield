@@ -27,6 +27,10 @@ export type ModelEntry = {
   settings: Record<string, SettingField>;
   /** Submit paths when the shared mapper is enough. Soul, Kling 3, and Seedance keep custom maps. */
   paths?: PlatformPaths;
+  /** Read from a live list (OpenRouter), so a saved setting may no longer exist. */
+  live?: boolean;
+  /** Inputs the model refuses to run without. */
+  requires?: Array<"image" | "video" | "audio">;
 };
 
 export type GenerationPlane = {
